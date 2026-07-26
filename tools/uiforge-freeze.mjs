@@ -98,6 +98,25 @@ async function freeze(target, viewport, opts = {}) {
     // rendered document — outerHTML already contains the inline <style> blocks injected by
     // CSS-in-JS, the settled DOM, and inlined SVGs.
     snap = await page.evaluate(() => {
+      // Pin responsive images to the ONE candidate the browser actually chose at this viewport.
+      // --inline only ever scanned url() and <img src>, so a site whose imagery is srcset/<picture>
+      // based (most modern sites) froze with every image broken. Resolving here — rather than
+      // inlining every candidate — keeps the file from multiplying by the srcset width count,
+      // and currentSrc is exactly what was on screen when the shot was taken.
+      for (const img of document.querySelectorAll('img')) {
+        try {
+          const chosen = img.currentSrc || img.getAttribute('src')
+          // only drop srcset once we HAVE a concrete source — an image that never loaded
+          // (lazy, far below the fold) would otherwise be left with no source at all
+          if (!chosen) continue
+          img.setAttribute('src', chosen)
+          img.removeAttribute('srcset'); img.removeAttribute('sizes')
+          img.removeAttribute('loading'); img.removeAttribute('decoding')
+        } catch {}
+      }
+      // Inside <picture>, a <source> outranks the <img src> we just pinned — drop them so the
+      // resolved image wins. (<video>/<audio> sources are left alone; they aren't picture rules.)
+      for (const s of document.querySelectorAll('picture > source')) { try { s.remove() } catch {} }
       const seen = new Set(), sheets = []
       for (const l of document.querySelectorAll('link[rel=stylesheet]')) {
         if (!l.href || seen.has(l.href)) continue
@@ -161,24 +180,45 @@ function assemble(snap, sheets) {
 // --inline: embed every referenced font/image/background as a data: URI, server-side (no CORS —
 // so even CORS-locked webfonts come across), producing a TRULY self-contained single .html that
 // renders offline. Each fetch is hard-bounded so one slow asset can't stall the run.
+const UA_INLINE = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36'
+// URLs read out of HTML are entity-escaped, so a CDN query string arrives as
+// "?w=1392&amp;fm=webp" — the origin then sees a parameter literally named "amp;fm" and
+// answers 400. Decode before fetching; the map stays keyed by the escaped form so the
+// replace pass below still matches the text as it appears in the document.
+const unescapeHtml = s => String(s)
+  .replace(/&amp;/gi, '&').replace(/&#0*38;/g, '&').replace(/&#x0*26;/gi, '&')
+  .replace(/&quot;/gi, '"').replace(/&#0*39;|&apos;/gi, "'")
+  .replace(/&lt;/gi, '<').replace(/&gt;/gi, '>')
 async function inlineAssets(html, base) {
   const PER = 8000, MAX = 6 * 1024 * 1024, cache = new Map()
-  const absOf = u => { try { return new URL(u, base).href } catch { return u } }
+  const absOf = u => { try { return new URL(unescapeHtml(u), base).href } catch { return u } }
   const grab = async u => {
     if (/^data:/.test(u)) return null
     const a = absOf(u); if (cache.has(a)) return cache.get(a)
     const ctrl = new AbortController(), t = setTimeout(() => ctrl.abort(), PER)
     let out = null
     try {
-      const r = await fetch(a, { redirect: 'follow', signal: ctrl.signal })
+      // send a browser UA + referer: several CDNs (github's among them) refuse an
+      // unidentified fetch, which silently produced broken images in the frozen file
+      const r = await fetch(a, { redirect: 'follow', signal: ctrl.signal, headers: { 'user-agent': UA_INLINE, referer: base } })
       if (r.ok) { const buf = Buffer.from(await r.arrayBuffer())
         if (buf.length && buf.length <= MAX) out = `data:${(r.headers.get('content-type') || 'application/octet-stream').split(';')[0]};base64,${buf.toString('base64')}` }
     } catch {} finally { clearTimeout(t) }
     cache.set(a, out); return out
   }
   const urls = new Set()
-  for (const m of html.matchAll(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g)) if (!/^data:/.test(m[2])) urls.add(m[2])
-  for (const m of html.matchAll(/<img\b[^>]*?\ssrc=(['"])([^'"]+)\1/gi)) if (!/^data:/.test(m[2])) urls.add(m[2])
+  const want = u => { if (u && !/^data:/.test(u.trim())) urls.add(u.trim()) }
+  for (const m of html.matchAll(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g)) want(m[2])
+  for (const m of html.matchAll(/<img\b[^>]*?\ssrc=(['"])([^'"]+)\1/gi)) want(m[2])
+  // <source src> (video/audio) and poster frames were never scanned either
+  for (const m of html.matchAll(/<source\b[^>]*?\ssrc=(['"])([^'"]+)\1/gi)) want(m[2])
+  for (const m of html.matchAll(/\sposter=(['"])([^'"]+)\1/gi)) want(m[2])
+  // Any srcset the in-page currentSrc pass couldn't resolve (an image that never loaded).
+  // Take only the FIRST candidate — inlining every width would multiply the file size.
+  for (const m of html.matchAll(/\ssrcset=(['"])([^'"]+)\1/gi)) {
+    const first = m[2].split(',')[0].trim().split(/\s+/)[0]
+    want(first)
+  }
   const list = [...urls].slice(0, 500), map = new Map(), CONC = 8
   for (let i = 0; i < list.length; i += CONC) {
     const batch = list.slice(i, i + CONC), got = await Promise.all(batch.map(grab))
@@ -186,6 +226,15 @@ async function inlineAssets(html, base) {
   }
   let out = html.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, (m, _q, u) => { const d = map.get(u); return d ? `url("${d}")` : m })
   out = out.replace(/(<img\b[^>]*?\ssrc=)(['"])([^'"]+)\2/gi, (m, pre, q, u) => { const d = map.get(u); return d ? `${pre}${q}${d}${q}` : m })
+  out = out.replace(/(<source\b[^>]*?\ssrc=)(['"])([^'"]+)\2/gi, (m, pre, q, u) => { const d = map.get(u); return d ? `${pre}${q}${d}${q}` : m })
+  out = out.replace(/(\sposter=)(['"])([^'"]+)\2/gi, (m, pre, q, u) => { const d = map.get(u); return d ? `${pre}${q}${d}${q}` : m })
+  // collapse any surviving srcset to the single candidate we embedded (a multi-candidate
+  // srcset of data URIs would bloat the file and the browser would pick one anyway)
+  out = out.replace(/\ssrcset=(['"])([^'"]+)\1/gi, (m, q, v) => {
+    const first = v.split(',')[0].trim().split(/\s+/)[0]
+    const d = map.get(first)
+    return d ? ` srcset=${q}${d}${q}` : m
+  })
   return { html: out, embedded: map.size, referenced: urls.size }
 }
 
