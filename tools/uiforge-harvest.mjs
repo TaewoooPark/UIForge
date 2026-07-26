@@ -457,6 +457,12 @@ async function main() {
       console.error(`    [${err}] (${names.length}): ${names.join(', ')}`);
     }
   }
+  // catalog.db is a COMMITTED artifact, but WAL puts recent pages in catalog.db-wal — which
+  // .gitignore (correctly) excludes. Without an explicit checkpoint, an interrupted run can
+  // commit a .db that is missing rows, and merely opening it later checkpoints the pending
+  // pages and dirties the file in everyone's working tree. TRUNCATE folds the WAL back in
+  // and empties the sidecar, so what we commit is self-contained and reads are side-effect-free.
+  try { db.exec('PRAGMA wal_checkpoint(TRUNCATE);'); } catch {}
   db.close();
 }
 

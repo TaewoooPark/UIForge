@@ -266,7 +266,7 @@ if (segPath) {
 const chromium = await loadChromium()
 if (!chromium) { console.error('Playwright not found: npm i -D playwright && npx playwright install chromium'); process.exit(3) }
 const browser = await chromium.launch()
-// everything below runs under finally — a throw here used to leave the chromium process running
+// the render phase is guarded — a throw here used to leave the chromium process running
 let A, B, res
 try {
   A = await renderTarget(browser, ref, { width: vw, height: vh })

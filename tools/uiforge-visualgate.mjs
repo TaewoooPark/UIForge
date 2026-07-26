@@ -19,9 +19,12 @@ import { loadChromium } from './uiforge-capture.mjs'
 
 const argv = process.argv.slice(2)
 const valAt = n => { const i = argv.indexOf(n); return i >= 0 && argv[i + 1] ? argv[i + 1] : null }
-if (argv.includes('-h') || argv.includes('--help') || !valAt('--a') || !valAt('--b')) {
-  console.log(`\n  uiforge-visualgate — render two targets and pixel-diff them (zero-dep).\n\n  node uiforge-visualgate.mjs --a <url│file.html│img.png│dir> --b <…> [--viewport 1440x900] [--full] [--out diff.png] [--json]\n`)
-  process.exit(valAt('--a') && valAt('--b') ? 0 : 1)
+const wantsHelp = argv.includes('-h') || argv.includes('--help')
+if (wantsHelp || !valAt('--a') || !valAt('--b')) {
+  const usage = `\n  uiforge-visualgate — render two targets and pixel-diff them (zero-dep).\n\n  node uiforge-visualgate.mjs --a <url│file.html│img.png│dir> --b <…> [--viewport 1440x900] [--full] [--out diff.png] [--threshold 16] [--json]\n`
+  // asking for help is a success; omitting a target is a usage error
+  if (wantsHelp) { console.log(usage); process.exit(0) }
+  console.error(usage); process.exit(1)
 }
 const A = valAt('--a'), Bt = valAt('--b')
 const [vw, vh] = (valAt('--viewport') || '1440x900').split('x').map(Number)

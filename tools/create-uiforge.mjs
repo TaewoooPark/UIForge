@@ -22,6 +22,24 @@ const [direction, targetArg] = args.filter(a => !a.startsWith('--'))
 const TARGET = path.resolve(targetArg || '.')
 
 const die = m => { console.error(`✗ ${m}`); process.exit(1) }
+if (flags.has('-h') || flags.has('--help') || args.includes('-h')) {
+  console.log(`
+  create-uiforge — wire an existing project so slop can't land.
+
+  node create-uiforge.mjs <direction> [target-dir] [--force] [--no-hook]
+
+    direction   ${KITS.join(' | ')}
+    target-dir  project root (default: cwd) — must already contain a package.json
+    --force     overwrite an existing index.css, and replace a foreign pre-commit
+                hook after backing it up to pre-commit.uiforge-bak
+    --no-hook   skip the git pre-commit hook entirely
+
+  Drops in a token kit, the linter (scripts/uiforge-lint.mjs), a "lint:ui" npm
+  script, a pre-commit hook, and a CI workflow. It does NOT scaffold the app —
+  run e.g. \`npm create vite@latest\` first.
+`)
+  process.exit(0)
+}
 if (!direction || !KITS.includes(direction))
   die(`pick a direction: ${KITS.join(' | ')}\n  node create-uiforge.mjs <direction> [target-dir]`)
 
