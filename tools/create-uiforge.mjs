@@ -50,11 +50,16 @@ const scriptsDir = path.join(TARGET, 'scripts'); fs.mkdirSync(scriptsDir, { recu
 fs.copyFileSync(path.join(HERE, 'uiforge-lint.mjs'), path.join(scriptsDir, 'uiforge-lint.mjs'))
 log(`✓ copied linter → scripts/uiforge-lint.mjs`)
 
-// 3) npm script
-const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'))
+// 3) npm script — written atomically (tmp + rename): package.json is the user's, and a
+// process killed mid-write would leave it truncated and the project unbuildable.
+let pkg
+try { pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8')) }
+catch (e) { die(`${pkgPath} is not valid JSON (${e.message}) — fix it, then re-run.`) }
 pkg.scripts = pkg.scripts || {}
 pkg.scripts['lint:ui'] = 'node scripts/uiforge-lint.mjs . --strict'
-fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n')
+const pkgTmp = pkgPath + '.uiforge-tmp'
+fs.writeFileSync(pkgTmp, JSON.stringify(pkg, null, 2) + '\n')
+fs.renameSync(pkgTmp, pkgPath)   // atomic on POSIX — package.json is never half-written
 log(`✓ added npm script  "lint:ui": "node scripts/uiforge-lint.mjs . --strict"`)
 
 // 4) pre-commit hook (if a git repo, and not --no-hook)
@@ -62,9 +67,24 @@ const gitDir = path.join(TARGET, '.git')
 if (fs.existsSync(gitDir) && !flags.has('--no-hook')) {
   const hookDir = path.join(gitDir, 'hooks'); fs.mkdirSync(hookDir, { recursive: true })
   const hook = path.join(hookDir, 'pre-commit')
-  fs.writeFileSync(hook, `#!/bin/sh\n# UIForge gate — block slop from landing\nnode scripts/uiforge-lint.mjs . --strict || {\n  echo "\\nUIForge: fix the slop above, or commit with --no-verify to override.";\n  exit 1;\n}\n`)
-  fs.chmodSync(hook, 0o755)
-  log(`✓ installed pre-commit hook (.git/hooks/pre-commit)`)
+  const body = `#!/bin/sh\n# UIForge gate — block slop from landing\nnode scripts/uiforge-lint.mjs . --strict || {\n  echo "\\nUIForge: fix the slop above, or commit with --no-verify to override.";\n  exit 1;\n}\n`
+  const existing = fs.existsSync(hook) ? fs.readFileSync(hook, 'utf8') : null
+  // Never silently destroy someone's hook — husky/lint-staged live at exactly this path.
+  if (existing == null || existing === body) {
+    fs.writeFileSync(hook, body); fs.chmodSync(hook, 0o755)
+    log(`✓ installed pre-commit hook (.git/hooks/pre-commit)`)
+  } else if (existing.includes('uiforge-lint')) {
+    log(`• pre-commit hook already runs uiforge-lint — left as is`)
+  } else if (flags.has('--force')) {
+    const bak = hook + '.uiforge-bak'
+    fs.copyFileSync(hook, bak)
+    fs.writeFileSync(hook, body); fs.chmodSync(hook, 0o755)
+    log(`✓ installed pre-commit hook — your previous one is at ${path.relative(TARGET, bak)}`)
+  } else {
+    log(`• .git/hooks/pre-commit already exists (husky?) — NOT overwritten.`)
+    log(`  add this line to it yourself, or re-run with --force (the old hook is backed up):`)
+    log(`      node scripts/uiforge-lint.mjs . --strict || exit 1`)
+  }
 }
 
 // 5) CI workflow
