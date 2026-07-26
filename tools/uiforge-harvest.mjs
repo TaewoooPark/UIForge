@@ -119,13 +119,11 @@ function parseStaticSignature(src, meta = {}) {
       }
       if (end > start) {
         const block = text.slice(start + 1, end);
-        // top-level keys of the variants object = axes (e.g. variant, size)
-        let d = 0;
+        // top-level keys of the variants object = axes (e.g. variant, size).
+        // Walk char-by-char to only capture depth-0 keys.
         const keys = new Set();
-        const keyRe = /(^|[,{])\s*([A-Za-z_$][\w$]*)\s*:/g;
-        // walk char-by-char to only capture depth-0 keys
         let buf = '';
-        d = 0;
+        let d = 0;
         for (let j = 0; j < block.length; j++) {
           const c = block[j];
           if (c === '{' || c === '[' || c === '(') d++;
@@ -188,7 +186,6 @@ function parseStaticSignature(src, meta = {}) {
 
   // --- depsRadix ---
   const depList = normalizeDeps(meta.dependencies);
-  const regDeps = meta.registryDependencies || [];
   const depsRadix =
     depList.some((d) => /@?radix-ui/.test(d)) ||
     /@radix-ui\//.test(text) ||

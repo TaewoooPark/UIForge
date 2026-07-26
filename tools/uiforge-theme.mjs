@@ -43,7 +43,9 @@ function roles(nodes) {
     const bg = parse(s.bc)
     if (bg && bg.a >= 0.9) bgArea.set(hex(bg), (bgArea.get(hex(bg)) || 0) + Math.max(0, n.w) * Math.max(0, n.h))
     const col = parse(s.col); if (col && col.a >= 0.5 && n.text) textCount.set(hex(col), (textCount.get(hex(col)) || 0) + (n.text.length || 1))
-    for (const k of ['bct', 'bcr', 'bcb', 'bcl']) { const bc = parse(s[k]); if (bc && bc.a >= 0.3 && !isNeutral(bc) === false) borderCount.set(hex(bc), (borderCount.get(hex(bc)) || 0) + 1) }
+    // borders are counted only when NEUTRAL — a saturated edge is an accent, not the border
+    // role. (Was written `!isNeutral(bc) === false`, which reads as the opposite of what it does.)
+    for (const k of ['bct', 'bcr', 'bcb', 'bcl']) { const bc = parse(s[k]); if (bc && bc.a >= 0.3 && isNeutral(bc)) borderCount.set(hex(bc), (borderCount.get(hex(bc)) || 0) + 1) }
   }
   const top = m => [...m.entries()].sort((a, b) => b[1] - a[1]).map(([v]) => v)
   const bg = parse(top(bgArea)[0] || '#ffffff')

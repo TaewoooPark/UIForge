@@ -79,7 +79,8 @@ function cmdStats(db, opts) {
     if (s.motion) motion++;
     if (s.depsRadix) radix++;
     for (const rad of s.radii || []) radiiCount[rad] = (radiiCount[rad] || 0) + 1;
-    for (const role of s.colorTokens || []) roleCount[role] = (roleCount[role] || 0) + 1;
+    // `token`, not `role` — the outer `role` is the hasRole counter incremented just above
+    for (const token of s.colorTokens || []) roleCount[token] = (roleCount[token] || 0) + 1;
   }
   const pct = (n) => (total ? ((100 * n) / total).toFixed(1) + '%' : '0%');
   const topRadii = Object.entries(radiiCount).sort((a, b) => b[1] - a[1]).slice(0, 10);
