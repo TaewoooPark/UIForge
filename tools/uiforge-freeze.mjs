@@ -35,15 +35,20 @@ function rewriteCssUrls(css, base) {
 // Fetch each external stylesheet server-side (no CORS on a server fetch — the whole reason
 // this can KEEP the real CSS) and rewrite its url()s to absolute. Returns results in the
 // SAME order as the input so the original cascade order is preserved.
+const SHEET_TIMEOUT_MS = 8000
 async function fetchSheets(sheets) {
   const UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Safari/537.36'
   return Promise.all((sheets || []).map(async ({ href, media }) => {
+    // hard-bounded: Node's fetch never times out on its own, so one unresponsive sheet host
+    // would hang the freeze indefinitely (this Promise.all would never settle).
+    const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), SHEET_TIMEOUT_MS)
     try {
-      const res = await fetch(href, { redirect: 'follow', headers: { 'user-agent': UA } })
+      const res = await fetch(href, { redirect: 'follow', headers: { 'user-agent': UA }, signal: ctrl.signal })
       if (!res.ok) return { href, media, ok: false }
       const css = await res.text()
       return { href, media, ok: true, css: rewriteCssUrls(css, href) }
     } catch { return { href, media, ok: false } }
+    finally { clearTimeout(timer) }
   }))
 }
 

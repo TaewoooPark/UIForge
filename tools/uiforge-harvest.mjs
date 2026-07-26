@@ -268,9 +268,20 @@ function initSchema(db) {
 // Fetch helpers
 // ---------------------------------------------------------------------------
 
+const ITEM_TIMEOUT_MS = 15000;
+
 async function fetchItem(reg, name) {
   const url = reg.itemUrl(name);
-  const res = await fetch(url, { headers: { accept: 'application/json' } });
+  // hard-bounded: Node's fetch has no default timeout, so a stalled registry connection
+  // would wedge a harvest worker (and with it the whole run) indefinitely.
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), ITEM_TIMEOUT_MS);
+  let res;
+  try {
+    res = await fetch(url, { headers: { accept: 'application/json' }, signal: ctrl.signal });
+  } finally {
+    clearTimeout(timer);
+  }
   if (!res.ok) {
     const err = new Error(`HTTP ${res.status}`);
     // @ts-ignore

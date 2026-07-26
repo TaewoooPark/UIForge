@@ -171,6 +171,13 @@ function tokenize(nodes) {
 // fetch, so CSS-defined MOTION (spinners, slide/fade-ins, the nav-arrow) comes across too.
 // visual props that are safe to change on :hover/:focus (won't reflow the layout)
 const INTERACT_PROPS = /^(color|background|background-color|background-image|border|border-[\w-]*color|border-color|box-shadow|opacity|transform|scale|translate|rotate|filter|backdrop-filter|text-decoration[\w-]*|outline[\w-]*|fill|stroke|--[\w-]+)$/
+const SHEET_TIMEOUT_MS = 8000
+// Node's fetch has no default timeout: one unresponsive CDN would hang the whole capture
+// forever (Promise.all below never settles). Hard-bound every sheet, same as uiforge-assets.
+async function fetchSheet(href, ms = SHEET_TIMEOUT_MS) {
+  const c = new AbortController(), t = setTimeout(() => c.abort(), ms)
+  try { return await fetch(href, { redirect: 'follow', signal: c.signal }) } finally { clearTimeout(t) }
+}
 async function recoverCss(sheetHrefs, already = [], usedAnim = new Set()) {
   const faces = [], seen = new Set(), kf = new Map(), interRules = []
   // pull the :hover/:focus/:active rules where the pseudo is on the LAST simple selector
@@ -195,7 +202,7 @@ async function recoverCss(sheetHrefs, already = [], usedAnim = new Set()) {
   for (const b of already) push(String(b).replace(/\s+/g, ' ').trim())
   await Promise.all((sheetHrefs || []).map(async href => {
     try {
-      const res = await fetch(href, { redirect: 'follow' }); if (!res.ok) return
+      const res = await fetchSheet(href); if (!res.ok) return
       const css = await res.text()
       for (let block of (css.match(/@font-face\s*\{[^}]*\}/gi) || [])) {
         block = block.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/g, (_m, _q, u) => {
