@@ -16,13 +16,13 @@
     "template": {
       "label": "template",
       "n": 3,
-      "meanPct": 39,
+      "meanPct": 46.3,
       "min": 17,
-      "max": 57,
+      "max": 79,
       "meanContrastFails": 3.7,
-      "flatPct": 67
+      "flatPct": 33
     },
-    "separation": 52.3
+    "separation": 45
   },
   "results": [
     {
@@ -67,7 +67,7 @@
       "pct": 17,
       "contrastFails": 5,
       "accentPct": 50,
-      "hierarchy": "flat"
+      "hierarchy": "ok"
     },
     {
       "ref": "fixtures/saas.html",
@@ -77,7 +77,7 @@
       "grade": "F",
       "pct": 43,
       "contrastFails": 5,
-      "accentPct": 0,
+      "accentPct": 0.7,
       "hierarchy": "weak"
     },
     {
@@ -85,10 +85,10 @@
       "label": "template",
       "note": "gradient hero (calibration)",
       "status": "ok",
-      "grade": "F",
-      "pct": 57,
+      "grade": "C",
+      "pct": 79,
       "contrastFails": 1,
-      "accentPct": 58.9,
+      "accentPct": 0,
       "hierarchy": "flat"
     }
   ]

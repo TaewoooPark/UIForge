@@ -105,3 +105,35 @@ Grade is on the same coherent 0–100 → A–F scale as `uiforge-score`. The
 `analyze()` core is pure and browser-free (hence `--self-test`), so it's
 unit-testable and dogfoodable. This is the tier that reaches design professionals:
 a real a11y + craft report on the rendered artifact, not a lint of the JSX.
+
+## `uiforge-corpus.mjs` — does the grade actually separate designed from template?
+
+A grade is only worth something if it discriminates. This runs the render-audit
+(+ attention) over a **labeled** corpus and reports whether the two classes
+actually come apart — the honest alternative to a manufactured "+X% conversion"
+stat, because you can re-run it.
+
+```bash
+node <plugin>/tools/uiforge-corpus.mjs [corpus.json] [--json] [--out results.json] [--viewport WxH]
+# default corpus: tools/corpus/corpus.json  ·  needs Playwright
+```
+
+`corpus.json` is `[{ ref, label: "designed" | "template", note? }]`. Committed run
+(`docs/corpus/results.json`, 6/6 ran, 0 failed, 1440×900):
+
+| class | n | mean | range | mean contrast fails | flat hierarchy |
+|---|---|---|---|---|---|
+| designed | 3 | **91.3** | 86–94 | 0 | 0% |
+| template | 3 | **46.3** | 17–79 | 3.7 | 33% |
+
+**Separation: +45 pts.** The classes come apart, but not cleanly at the edge:
+`gradient.html` grades **C 79** — a template the current grader does *not* punish
+hard, since its only objective failure is one contrast miss. That single row is why
+the template mean is 46 and not the high-30s, and it is left in the corpus on
+purpose: a validation set you have pruned is not a validation set.
+
+Failures (429 / timeout / cookie-wall) are recorded as `failed` and excluded from
+the means rather than silently dropped, so a run that couldn't reach a site says so
+instead of quietly flattering the result. **Re-generate after any change to the
+grader** — `--out docs/corpus/results.json` — or the shipped numbers drift away
+from what the code actually does.
