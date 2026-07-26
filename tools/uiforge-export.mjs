@@ -49,6 +49,9 @@ if (!argv.length || argv.includes('-h') || argv.includes('--help')) {
   DEFAULT  componentized: segmented sections → src/components/*.tsx, repeat groups → one
            component mapped over data (src/content.ts), styles → Tailwind classes.
   --flat   the original single-file dump (whole tree in App.tsx, inline styles).
+  --assets download every external asset into public/ and repoint the project at it.
+  --prefix namespace the generated uif-* classes / @keyframes / ids, so several page
+           components can share one bundle (used by uiforge-site's multi-page router).
 `)
   process.exit(0)
 }
@@ -61,9 +64,12 @@ const withAssets = argv.includes('--assets')
 // --prefix namespaces the generated uif-* classes / @keyframes / ids so N page components can
 // share one bundle without .uif-<i> collisions (used by uiforge-site's multi-page router).
 const PFX = valAt('--prefix') || ''
-const valueIdx = new Set(); for (const nm of ['--out-dir', '--theme', '--theme-json']) { const i = argv.indexOf(nm); if (i >= 0) valueIdx.add(i + 1) }
+const valueIdx = new Set(); for (const nm of ['--out-dir', '--theme', '--theme-json', '--prefix']) { const i = argv.indexOf(nm); if (i >= 0) valueIdx.add(i + 1) }
 const capPath = argv.find((a, idx) => !a.startsWith('--') && !valueIdx.has(idx))
-const cap = JSON.parse(readFileSync(capPath, 'utf8'))
+if (!capPath) { console.error('\n  no capture given — pass a capture.json\n'); process.exit(2) }
+let cap
+try { cap = JSON.parse(readFileSync(capPath, 'utf8')) }
+catch (e) { console.error(`\n  could not read ${capPath}: ${e.message}\n`); process.exit(2) }
 const nodes = cap.nodes || []
 const byId = new Map(nodes.map(n => [n.i, n]))
 const kids = new Map()
@@ -281,7 +287,9 @@ function buildComponentized() {
       if (n.mq.sm.hidden) cls.push('max-sm:hidden')
       else { const r = tw(n.mq.sm, theme).classes; if (r) cls.push(r.split(/\s+/).filter(Boolean).map(c => `max-sm:${c}`).join(' ')) }
     }
-    if (n.hover || n.focus || n.active) cls.push(`uif-${n.i}`)
+    // must carry PFX: motionInteractionCss() emits `.${PFX}uif-<i>:hover`, so an unprefixed
+    // class here silently matches nothing (and collides across pages in a --prefix site build).
+    if (n.hover || n.focus || n.active) cls.push(`${PFX}uif-${n.i}`)
     const decls = inlineDecls(leftover)
     if (n.motion) { decls.push(`animation: ${q(animShorthand(n))}`); if (n.motion.scroll) decls.push(`animationTimeline: ${q(n.motion.scroll + '()')}`) }
     return { className: cls.filter(Boolean).join(' '), style: decls.length ? `{{ ${decls.join(', ')} }}` : '' }
