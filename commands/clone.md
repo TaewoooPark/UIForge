@@ -1,6 +1,6 @@
 ---
 description: Clone a website — a working behavior ARCHIVE (real code + data replayed offline; tabs, filters, transitions work), a pixel-identical editable RESTORE (real source recovered from source maps when shipped, else the real DOM componentized into React with classes kept byte-exact — verified by pixel-diff), or a pixel-faithful FREEZE. All from the archive, offline.
-argument-hint: "<url│file.html> [--archive] [--restore] [--content path.md] [--explore] [--headed] [--profile dir]"
+argument-hint: "<url│file.html> [--archive] [--restore] [--freeze] [--content path.md] [--explore] [--no-fetch] [--headed] [--profile dir]"
 ---
 
 Clone the reference in **$ARGUMENTS**. Pick the mode from the flags and the user's words:
@@ -11,7 +11,13 @@ Clone the reference in **$ARGUMENTS**. Pick the mode from the flags and the user
 
 Archive first (§A) whenever a Restore is wanted — the Restore builds from the archive's captured DOM/CSS, not a fresh scrape. (One caveat: Tier B back-fills assets the archive never fetched from the live origin **by default** — pass `--no-fetch` to stay fully offline.)
 
-Let `ROOT` = `${CLAUDE_PLUGIN_ROOT}`. Before any `node` command, set `export NODE_PATH="$(npm root -g)"` so Playwright resolves. Work in a fresh output dir. `--headed`/`--profile <dir>` pass through to reach a site behind Cloudflare or a login (a persistent `--profile` reuses the clearance/session). `file://` inputs work too.
+Before any `node` command below, run this once so `$ROOT` resolves and Playwright is findable — the snippets use `$ROOT`, and an unset one would run `node /tools/…`:
+
+```bash
+export ROOT="${CLAUDE_PLUGIN_ROOT}"
+export NODE_PATH="$(npm root -g)"
+```
+ Work in a fresh output dir. `--headed`/`--profile <dir>` pass through to reach a site behind Cloudflare or a login (a persistent `--profile` reuses the clearance/session). `file://` inputs work too.
 
 ---
 
@@ -30,7 +36,7 @@ node $ROOT/tools/uiforge-archive.mjs <ref> --out-dir ./clone-archive --explore
 node ./clone-archive/serve.mjs      # → http://localhost:8787
 ```
 
-- **It's a browsable, editable mirror, not a blob dump.** Every response lands under `files/` at a real path mirroring its URL, with a real extension (`.html`/`.js`/`.css`/`.json`/fonts/images) — open it, read it, and **edit any text response**; the server reads files fresh per request, so changes show up on reload. `index.json` maps each request → its file. (To *develop* a clean copy — React + Tailwind with **your** content — use **Rebuild** `--react` (§B); the Archive is for **behavior**, the Rebuild for **editing**.)
+- **It's a browsable, editable mirror, not a blob dump.** Every response lands under `files/` at a real path mirroring its URL, with a real extension (`.html`/`.js`/`.css`/`.json`/fonts/images) — open it, read it, and **edit any text response**; the server reads files fresh per request, so changes show up on reload. `index.json` maps each request → its file. (To *develop* a clean copy — React with **your** content — use **Restore** `--restore` / `--react` (§B); the Archive is for **behavior**, the Restore for **editing**.)
 - **Verify it behaves** (don't just claim it): open the replayed URL, confirm the framework boots with no page errors, then exercise one real interaction (click a tab / nav item / "load more") and confirm the content changes without a full reload. Report what worked.
 - **Honest limit to state**: a *server*-dependent action (search hitting an API, a fetch triggered by input you didn't type) only replays if its response was recorded — widen coverage by interacting more under `--explore`. A request never made during capture has nothing to replay.
 
@@ -71,11 +77,11 @@ node $ROOT/tools/uiforge-freeze.mjs <ref> --out ./clone/freeze.html --inline --s
 ```
 
 - Keeps the site's **real CSS/fonts/assets**, strips scripts, freezes time at the snapshot instant → renders identical to the live site, deterministically. `--inline` embeds every asset as a data URI (one offline file); `--shot` saves the live screenshot at that same frozen instant (the aligned proof pair).
-- This is the exact, offline still, and the baseline the Rebuild is diffed against.
+- This is the exact, offline still, and the baseline the Restore is pixel-diffed against (`--shot ./clone/ref.png` is the `--b` side of the §B gate).
 
 ---
 
 ## QA & ethics (all modes)
 
-- Rebuild only: `node $ROOT/tools/uiforge-render-audit.mjs <the clone>` — the copy should **pass WCAG** even where the original didn't (same look, better contrast). Report the final per-section similarity, what content you swapped, and any fidelity gaps.
+- Restore only: `node $ROOT/tools/uiforge-render-audit.mjs <the clone>` — the copy should **pass WCAG** even where the original didn't (same look, better contrast). Report the final per-section similarity, what content you swapped, and any fidelity gaps.
 - This produces a **design reproduction / behavior archive** for study, redesign, or building on — with the user's content and substituted brand assets. Do not deploy it under the original's brand (passing off), do not lift its copyrighted images/copy into a shipped product, and never build a credential/login clone. Fonts follow their license.
