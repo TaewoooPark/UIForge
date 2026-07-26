@@ -278,11 +278,18 @@ function buildComponentized() {
   // ctx.mode: 'app' (sections short-circuit to <Comp/>) | 'tree' (section body) | 'repeat'
   // (template body — content that varies across instances becomes {d.<prop>}).
   const mapExpr = (g, ctx) => { ctx.imports.comps.add(g.compName); ctx.imports.data.add(g.dataName); return `{${g.dataName}.map((d, i) => <${g.compName} key={i} {...d} />)}` }
+  // Did the capture run with --responsive? Then a mobile pass exists and the output is meant to
+  // narrow. capture's mobile diff deliberately omits width ("width is left fluid"), but we pin an
+  // exact desktop width just below — so without releasing it at the breakpoint every max-sm:
+  // variant lands inside a box still frozen at the capture viewport, and the page overflows on
+  // mobile exactly as much as it did before the flag was passed.
+  const responsive = !!(cap.coverage && cap.coverage.responsive)
+
   function classAndStyle(n) {
     const { classes, leftover } = tw(n.style || {}, theme)
     const cls = []
     if (classes) cls.push(classes)
-    if (n.w) cls.push(`w-[${n.w}px]`)
+    if (n.w) { cls.push(`w-[${n.w}px]`); if (responsive) cls.push('max-sm:w-auto', 'max-sm:max-w-full') }
     cls.push('box-border')
     // responsive: mobile (max-sm:) overrides captured by --responsive as node.mq.sm
     if (n.mq && n.mq.sm) {

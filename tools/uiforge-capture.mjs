@@ -505,14 +505,18 @@ async function capture(target, viewport, opts = {}) {
         await page.setViewportSize({ width: 390, height: 844 }); await page.waitForTimeout(500)
         const mob = await page.evaluate(`(${CAPTURE.toString()})()`)
         const mById = new Map((mob.nodes || []).map(n => [n.i, n]))
-        const RP = ['dsp', 'fd', 'fw', 'jc', 'ai', 'gap', 'fs', 'lh', 'pt', 'pr', 'pb', 'pl', 'mt', 'mr', 'mb', 'ml', 'ta']
+        // top/rgt/bot/lft are in here deliberately: an absolutely-positioned element keeps its
+        // DESKTOP offsets otherwise (left:861px inside a 390px viewport), which overflows the
+        // page no matter what the width does. The exporter releases the pinned width at the
+        // breakpoint; these release the pinned position.
+        const RP = ['dsp', 'fd', 'fw', 'jc', 'ai', 'gap', 'fs', 'lh', 'pt', 'pr', 'pb', 'pl', 'mt', 'mr', 'mb', 'ml', 'ta',
+          'top', 'rgt', 'bot', 'lft']
         let respCount = 0
         for (const n of snap.nodes) {
           const m = mById.get(n.i)
           if (!m) { n.mq = { sm: { hidden: 1 } }; respCount++; continue }
           const d = {}
           for (const k of RP) { const a = (n.style || {})[k] || '', b = (m.style || {})[k] || ''; if (a !== b) d[k] = b }
-          // width is left fluid (everything narrows to fit) — only LAYOUT diffs are worth a variant
           if (Object.keys(d).length) { n.mq = { sm: d }; respCount++ }
         }
         if (snap.coverage) snap.coverage.responsive = { nodesWithOverrides: respCount, mobileViewport: '390x844' }
