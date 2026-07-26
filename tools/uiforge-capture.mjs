@@ -17,6 +17,8 @@ import path from 'node:path'
 import { pathToFileURL, fileURLToPath } from 'node:url'
 import { writeFileSync } from 'node:fs'
 
+const fmtSize = n => n < 1024 ? `${n} B` : `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB`   // never print a present value as 0 KB
+
 /* ------------------------------- playwright ------------------------------- */
 async function loadChromium() {
   const pick = m => m && (m.chromium ?? (m.default && m.default.chromium))
@@ -822,7 +824,7 @@ if (isMain) {
       if (t.note) s += ` ${D}· ${t.note}${X}`
     }
     console.log(`    ${C}toggles${X}    ${s}`) }
-  console.log(`\n  ${G}→ ${outPath}${X}  ${D}(${(JSON.stringify(out).length / 1024).toFixed(0)} KB)${X}\n`)
+  console.log(`\n  ${G}→ ${outPath}${X}  ${D}(${fmtSize(JSON.stringify(out).length)})${X}\n`)
 }
 
 export { capture, tokenize, CAPTURE, loadChromium }

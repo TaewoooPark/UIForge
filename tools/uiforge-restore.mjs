@@ -17,6 +17,8 @@ import { spawn } from 'node:child_process'
 import { mkdirSync, writeFileSync, existsSync, cpSync, readFileSync } from 'node:fs'
 import { loadChromium, launchFor, challengeGoto } from './uiforge-capture.mjs'
 
+const fmtSize = n => n < 1024 ? `${n} B` : `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB`   // never print a present value as 0 KB
+
 const argv = process.argv.slice(2)
 if (!argv.length || argv.includes('-h') || argv.includes('--help')) {
   console.log(`\n  uiforge-restore — archive → editable, pixel-identical React project (preserve, don't re-draw).\n\n  node uiforge-restore.mjs <archiveDir│freeze.html│url> --out-dir ./restore [--port 8899] [--headed]\n  then  cd ./restore && npm i && npm run dev\n`)
@@ -315,7 +317,7 @@ async function run() {
   const nSections = Object.keys(componentFiles).length
   console.log(`    ${C}stack${X}    ${D}origin ${model.origin || '(file)'}${X}`)
   console.log(`    ${C}dom${X}      ${G}${countNodes(model.tree)}${X} nodes → ${G}${nSections || 1}${X} section component(s), classes kept ${B}verbatim${X}`)
-  console.log(`    ${C}css${X}      ${G}${Math.round((css.length) / 1024)}KB${X} real compiled stylesheet ${D}(pixel fidelity)${X}`)
+  console.log(`    ${C}css${X}      ${G}${fmtSize(css.length)}${X} real compiled stylesheet ${D}(pixel fidelity)${X}`)
   console.log(`    ${C}assets${X}   ${assetsCopied ? G + 'copied → public/_archive/' + X : Y + 'none (freeze/url input)' + X}${completed.fetched ? D + ' + ' + X + G + completed.fetched + X + D + ' fetched (archive gaps)' + X : ''}${completed.missing ? D + ' (' + completed.missing + ' unresolved)' + X : ''}`)
   console.log(`\n    ${G}${outDir}/${X}  ${D}→ cd ${outDir} && npm install && npm run dev${X}\n`)
 }

@@ -21,6 +21,8 @@ import process from 'node:process'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { pathToFileURL } from 'node:url'
 
+const fmtSize = n => n < 1024 ? `${n} B` : `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB`   // never print a present value as 0 KB
+
 /* =============================== core pass =============================== */
 // Pure: capture object → { source, viewport, sections, repeatGroups }.
 function segment(cap) {
@@ -198,7 +200,7 @@ if (isMain) {
   for (const s of out.sections) console.log(`      ${s.name.padEnd(14)} ${D}${s.tag}  y=${s.y} h=${s.h}  #${s.id}${X}`)
   console.log(`\n    ${C}repeat groups${X} ${D}(top ${Math.min(10, out.repeatGroups.length)})${X}`)
   for (const g of out.repeatGroups.slice(0, 10)) console.log(`      ${(`${g.tag}×${g.count}`).padEnd(10)} ${D}size=${g.size} in #${g.containerId}  ${g.hash.slice(0, 48)}${X}`)
-  console.log(`\n  ${G}→ ${outPath}${X}  ${D}(${(JSON.stringify(out).length / 1024).toFixed(0)} KB)${X}\n`)
+  console.log(`\n  ${G}→ ${outPath}${X}  ${D}(${fmtSize(JSON.stringify(out).length)})${X}\n`)
 }
 
 export { segment }

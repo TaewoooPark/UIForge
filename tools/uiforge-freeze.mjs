@@ -19,6 +19,8 @@ import { pathToFileURL } from 'node:url'
 import { writeFileSync } from 'node:fs'
 import { loadChromium, launchFor, challengeGoto } from './uiforge-capture.mjs'
 
+const fmtSize = n => n < 1024 ? `${n} B` : `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB`   // never print a present value as 0 KB
+
 const attrEsc = s => String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;')
 
 // Rewrite every url(...) in a stylesheet to an absolute URL against that sheet's href —
@@ -235,7 +237,7 @@ if (isMain) {
   console.log(`    ${C}stylesheets${X} ${okSheets} inlined${failSheets ? ` ${Y}(${failSheets} failed)${X}` : ''} · ${C}base${X} ${origin || '—'}`)
   console.log(`    ${C}stripped${X}    ${linksRemoved} <link> · ${scriptsRemoved} <script>  ${D}@ ${vw}×${vh}${X}`)
   if (inlined) console.log(`    ${C}inlined${X}     ${G}${inlined.embedded}${X}/${inlined.referenced} assets as data URIs ${D}— single-file, offline${X}`)
-  console.log(`\n  ${G}→ ${outPath}${X} ${D}(${(html.length / 1024).toFixed(0)} KB)${X}\n`)
+  console.log(`\n  ${G}→ ${outPath}${X} ${D}(${fmtSize(html.length)})${X}\n`)
 }
 
 export { freeze, fetchSheets, rewriteCssUrls, assemble }

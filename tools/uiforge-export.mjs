@@ -24,6 +24,8 @@ import { tw } from './uiforge-tailwindify.mjs'
 import { buildTheme } from './uiforge-theme.mjs'
 import { downloadAssets } from './uiforge-assets.mjs'
 
+const fmtSize = n => n < 1024 ? `${n} B` : `${(n / 1024).toFixed(n < 10240 ? 1 : 0)} KB`   // never print a present value as 0 KB
+
 /* ============================ shared primitives ============================ */
 // short style key → camelCase CSS property (the set the exporter knows how to write inline).
 // keys not in here (animation-*, border-*-style) are intentionally dropped, exactly as the
@@ -440,7 +442,7 @@ const B = '\x1b[1m', D = '\x1b[2m', G = '\x1b[32m', C = '\x1b[36m', X = '\x1b[0m
 const appLines = result.appSrc.split('\n').length
 if (isFlat) {
   console.log(`\n  ${B}UIForge export ${D}(--flat)${X} ${D}(${nodes.length} nodes → one App.tsx)${X}`)
-  console.log(`    ${G}${outDir}/${X}  ${D}App.tsx (${(result.appSrc.length / 1024).toFixed(0)} KB, ${appLines} lines) · index.css${X}`)
+  console.log(`    ${G}${outDir}/${X}  ${D}App.tsx (${fmtSize(result.appSrc.length)}, ${appLines} lines) · index.css${X}`)
 } else {
   const compFiles = Object.keys(result.files).filter(f => f.startsWith('src/components/')).length
   console.log(`\n  ${B}UIForge export${X} ${D}(${nodes.length} nodes → componentized React + Tailwind)${X}`)
