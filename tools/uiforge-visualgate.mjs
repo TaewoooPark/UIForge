@@ -136,4 +136,4 @@ async function run() {
     }
   } finally { await browser.close(); for (const s of servers) try { s.close() } catch {} }
 }
-run()
+run().catch(e => { console.error(`\n  visualgate failed: ${e && e.message ? e.message : e}\n`); process.exit(2) })

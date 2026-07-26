@@ -124,4 +124,4 @@ async function run() {
   console.log(`\n  ${G}${outDir}/${X}  ${D}${pages.length} pages → src/pages/*/ · React Router · shared @theme${X}`)
   console.log(`    ${D}cd ${outDir} && npm install && npm run dev${X}\n`)
 }
-run()
+run().catch(e => { console.error(`\n  site clone failed: ${e && e.message ? e.message : e}\n`); process.exit(2) })

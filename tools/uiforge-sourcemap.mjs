@@ -114,4 +114,4 @@ async function run() {
   if (appFiles.length) { console.log(`    ${C}e.g.${X}      ${D}${appFiles.slice(0, 6).join('\n              ')}${X}`) }
   console.log(`    ${C}→${X} ${G}${outDir}/${X}  ${D}(real original source — see RECOVERED.md)${X}\n`)
 }
-run()
+run().catch(e => { console.error(`\n  sourcemap failed: ${e && e.message ? e.message : e}\n`); process.exit(2) })

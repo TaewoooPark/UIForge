@@ -77,7 +77,20 @@ async function getModel() {
         const idx = JSON.parse(readFileSync(path.join(input, 'index.json'), 'utf8'))
         origin = idx.origin || ''
         srv = spawn(process.execPath, [path.join(input, 'serve.mjs')], { env: { ...process.env, PORT: String(port) }, stdio: 'ignore' })
-        await new Promise(r => setTimeout(r, 1600))
+        // Poll for readiness instead of sleeping blindly: if the port is busy (or the server
+        // dies on startup) the old code went on to scrape an error page and failed later with
+        // a misleading "could not extract a DOM". Fail here, where the cause is knowable.
+        const ready = await (async () => {
+          for (let i = 0; i < 40; i++) {
+            if (srv.exitCode != null) return false
+            try { await fetch(`http://localhost:${port}/`, { signal: AbortSignal.timeout(1000) }); return true } catch {}
+            await new Promise(r => setTimeout(r, 250))
+          }
+          return false
+        })()
+        // throw, don't process.exit — exiting here would skip the finally blocks that close the
+        // browser and kill the replay child, orphaning both.
+        if (!ready) throw new Error(`replay server never came up on port ${port} — is it in use? retry with --port ${port + 1}`)
         console.log(`    ${C}replay${X}   ${D}archive → http://localhost:${port}${X}`)
         await page.goto(`http://localhost:${port}/`, { waitUntil: 'networkidle', timeout: 30000 }).catch(() => {})
       } else if (existsSync(input) && input.endsWith('.html')) {
@@ -308,4 +321,4 @@ async function run() {
 }
 function countNodes(nodes) { let n = 0; for (const x of nodes) { if (x.t) { n++; n += countNodes(x.c || []) } } return n }
 
-run()
+run().catch(e => { console.error(`\n  restore failed: ${e && e.message ? e.message : e}\n`); process.exit(5) })
