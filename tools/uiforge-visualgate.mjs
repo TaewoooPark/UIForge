@@ -34,15 +34,24 @@ const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/jav
 
 // tiny static server for a dir (serves a built dist/ or plain static folder)
 function serveDir(root, port) {
+  const ROOT = path.resolve(root)
   const srv = http.createServer((req, res) => {
-    let rel = decodeURIComponent((req.url || '/').split('?')[0])
-    let fp = path.join(root, rel)
+    let rel
+    try { rel = decodeURIComponent((req.url || '/').split('?')[0]) } catch { rel = '/' }
+    // Clamp inside ROOT: path.join(root, '/../../etc/passwd') escapes the root, and this
+    // server has no business reading anything outside the dir it was pointed at.
+    let fp = path.resolve(ROOT, '.' + (rel.startsWith('/') ? rel : '/' + rel))
+    if (fp !== ROOT && !fp.startsWith(ROOT + path.sep)) fp = path.join(ROOT, 'index.html')
     try { if (existsSync(fp) && statSync(fp).isDirectory()) fp = path.join(fp, 'index.html') } catch {}
-    if (!existsSync(fp)) fp = path.join(root, 'index.html')   // SPA fallback
+    if (!existsSync(fp)) fp = path.join(ROOT, 'index.html')   // SPA fallback
     try { const body = readFileSync(fp); res.writeHead(200, { 'content-type': MIME[path.extname(fp)] || 'application/octet-stream', 'access-control-allow-origin': '*' }); res.end(body) }
     catch { res.writeHead(404); res.end() }
   })
-  return new Promise(r => srv.listen(port, () => r(srv)))
+  // 127.0.0.1 only — this serves a local build for a diff, not the network.
+  return new Promise((resolve, reject) => {
+    srv.on('error', reject)
+    srv.listen(port, '127.0.0.1', () => resolve(srv))
+  })
 }
 
 async function targetToUrl(t, port, servers) {
@@ -69,9 +78,9 @@ async function screenshot(page, url) {
 }
 
 // diff two PNG buffers inside a canvas; returns { mismatchPct, bbox, w, h, diffPng }
-async function diff(page, aPng, bPng) {
+async function diff(page, aPng, bPng, wantImage) {
   const aB64 = aPng.toString('base64'), bB64 = bPng.toString('base64')
-  return await page.evaluate(async ({ aB64, bB64, threshold }) => {
+  return await page.evaluate(async ({ aB64, bB64, threshold, wantImage }) => {
     const load = b64 => new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.src = 'data:image/png;base64,' + b64 })
     const [ia, ib] = await Promise.all([load(aB64), load(bB64)])
     const w = Math.min(ia.width, ib.width), h = Math.min(ia.height, ib.height)
@@ -93,18 +102,26 @@ async function diff(page, aPng, bPng) {
       } else { od.data[i] = da[i]; od.data[i + 1] = da[i + 1]; od.data[i + 2] = da[i + 2]; od.data[i + 3] = 80 }
     }
     octx.putImageData(od, 0, 0)
-    const blob = await out.convertToBlob({ type: 'image/png' })
-    const buf = new Uint8Array(await blob.arrayBuffer())
+    // Only build+ship the diff image when --out asked for it, and ship it as base64 — the old
+    // code always crossed the CDP boundary with Array.from(buf), i.e. a multi-million-element
+    // JS number array for a full-page PNG, even when it was about to be thrown away.
+    let diffPngB64 = null
+    if (wantImage) {
+      const blob = await out.convertToBlob({ type: 'image/png' })
+      const buf = new Uint8Array(await blob.arrayBuffer())
+      let bin = ''
+      for (let k = 0; k < buf.length; k += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(k, k + 0x8000))
+      diffPngB64 = btoa(bin)
+    }
     let worst = 0, wi = 0; for (let k = 0; k < cell.length; k++) if (cell[k] > worst) { worst = cell[k]; wi = k }
     const wx = (wi % cols) * CELL, wy = Math.floor(wi / cols) * CELL
     return {
       mismatchPct: +(100 * diffN / (w * h)).toFixed(3), w, h,
       bbox: diffN ? { x: minX, y: minY, w: maxX - minX + 1, h: maxY - minY + 1 } : null,
       worstCell: worst ? { x: wx, y: wy, w: CELL, h: CELL, diffPixels: worst } : null,
-      diffPngB64: btoa(String.fromCharCode(...buf.slice(0, 0))) || null,   // placeholder; real bytes returned separately
-      _bytes: Array.from(buf),
+      diffPngB64,
     }
-  }, { aB64, bB64, threshold })
+  }, { aB64, bB64, threshold, wantImage })
 }
 
 async function run() {
@@ -121,9 +138,9 @@ async function run() {
     const bPng = b.png || await screenshot(page, b.url)
     const dpage = await ctx.newPage()
     await dpage.setContent('<!doctype html><body></body>')
-    const r = await diff(dpage, aPng, bPng)
-    if (outDiff && r._bytes) writeFileSync(outDiff, Buffer.from(r._bytes))
-    delete r._bytes; delete r.diffPngB64
+    const r = await diff(dpage, aPng, bPng, !!outDiff)
+    if (outDiff && r.diffPngB64) writeFileSync(outDiff, Buffer.from(r.diffPngB64, 'base64'))
+    delete r.diffPngB64
     if (jsonOut) { console.log(JSON.stringify(r)) }
     else {
       const G = '\x1b[32m', Y = '\x1b[33m', R = '\x1b[31m', C = '\x1b[36m', D = '\x1b[2m', X = '\x1b[0m'
