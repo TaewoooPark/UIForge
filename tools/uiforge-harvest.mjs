@@ -23,7 +23,12 @@
  *   node --no-warnings tools/uiforge-harvest.mjs --db path/to.db
  */
 
-import { DatabaseSync } from 'node:sqlite';
+// node:sqlite landed in Node 22.5. A static import would abort the module with an opaque
+// ERR_UNKNOWN_BUILTIN_MODULE before any of our code runs, so load it dynamically and say why.
+const { DatabaseSync } = await import('node:sqlite').catch(() => {
+  console.error(`\n  uiforge-harvest needs Node >= 22.5 for the built-in node:sqlite (you have ${process.version}).\n  Upgrade Node, or skip the catalog — every other UIForge tool runs on Node 18+.\n`);
+  process.exit(4);
+});
 import { readFileSync, existsSync, mkdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
@@ -395,20 +400,45 @@ async function harvestRegistry(db, reg, opts) {
 // CLI
 // ---------------------------------------------------------------------------
 
+const USAGE = `
+  uiforge-harvest — pull shadcn-compatible registry components into the local catalog.
+
+  node --no-warnings uiforge-harvest.mjs [--registry @shadcn] [--limit N]
+                                         [--concurrency 10] [--db path/to.db]
+
+    --registry    harvest only this registry (default: all in REGISTRIES)
+    --limit N     first N items only (smoke test)
+    --concurrency parallel fetches (default 10)
+    --db          catalog path (default tools/catalog/catalog.db)
+
+  Writes to the catalog and hits the network for every item — it is not a read.
+  Needs Node >= 22.5 (node:sqlite). Query the result with uiforge-catalog.mjs.
+`;
+
 function parseArgs(argv) {
   const a = { limit: 0, concurrency: 10, db: DEFAULT_DB, registry: null };
+  const KNOWN = new Set(['--limit', '--concurrency', '--db', '--registry']);
   for (let i = 0; i < argv.length; i++) {
     const t = argv[i];
     if (t === '--limit') a.limit = parseInt(argv[++i], 10) || 0;
     else if (t === '--concurrency') a.concurrency = parseInt(argv[++i], 10) || 10;
     else if (t === '--db') a.db = resolve(argv[++i]);
     else if (t === '--registry') a.registry = argv[++i];
+    // Unknown flags used to be ignored, so a typo (or --help) silently started a full
+    // network harvest that rewrites the committed catalog. Refuse instead.
+    else if (!KNOWN.has(t)) {
+      console.error(USAGE);
+      console.error(`  unrecognised argument: ${t}\n`);
+      process.exit(2);
+    }
   }
   return a;
 }
 
 async function main() {
-  const args = parseArgs(process.argv.slice(2));
+  const rawArgs = process.argv.slice(2);
+  if (rawArgs.includes('-h') || rawArgs.includes('--help')) { console.log(USAGE); process.exit(0); }
+  const args = parseArgs(rawArgs);
   if (!existsSync(CATALOG_DIR)) mkdirSync(CATALOG_DIR, { recursive: true });
 
   const db = new DatabaseSync(args.db);

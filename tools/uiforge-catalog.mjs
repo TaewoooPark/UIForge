@@ -14,7 +14,12 @@
  * full weighting/normalisation is a TODO for M2.
  */
 
-import { DatabaseSync } from 'node:sqlite';
+// node:sqlite landed in Node 22.5. A static import would abort the module with an opaque
+// ERR_UNKNOWN_BUILTIN_MODULE before any of our code runs, so load it dynamically and say why.
+const { DatabaseSync } = await import('node:sqlite').catch(() => {
+  console.error(`\n  uiforge-catalog needs Node >= 22.5 for the built-in node:sqlite (you have ${process.version}).\n  Upgrade Node, or skip the catalog — every other UIForge tool runs on Node 18+.\n`);
+  process.exit(4);
+});
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';

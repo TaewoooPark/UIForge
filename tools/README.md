@@ -1,5 +1,11 @@
 # UIForge tools — the Gate
 
+**Runtime:** Node 18+ for everything here. The three catalog tools
+(`uiforge-harvest`, `uiforge-catalog`, `uiforge-source`) additionally need
+**Node ≥ 22.5** for the built-in `node:sqlite`; they say so and exit 4 on older
+runtimes rather than failing with an opaque module error. The rendering tiers need
+Playwright (`npm i -D playwright && npx playwright install chromium`).
+
 Slop is a build failure here, not a suggestion. Two tiers:
 
 - **Fast tier (zero-dependency)** — `uiforge-lint` / `uiforge-score` grep the

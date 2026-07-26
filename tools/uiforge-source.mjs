@@ -19,7 +19,11 @@ import { existsSync } from 'node:fs'
 // silence only the node:sqlite experimental warning
 const _emit = process.emitWarning
 process.emitWarning = (w, ...a) => { if (String(w).includes('SQLite')) return; return _emit.call(process, w, ...a) }
-const { DatabaseSync } = await import('node:sqlite')
+// node:sqlite landed in Node 22.5 — say so plainly instead of an opaque module error
+const { DatabaseSync } = await import('node:sqlite').catch(() => {
+  console.error(`\n  uiforge-source needs Node >= 22.5 for the built-in node:sqlite (you have ${process.version}).\n  Upgrade Node, or skip the catalog — every other UIForge tool runs on Node 18+.\n`)
+  process.exit(4)
+})
 
 const HERE = path.dirname(fileURLToPath(import.meta.url))
 const argv = process.argv.slice(2)
