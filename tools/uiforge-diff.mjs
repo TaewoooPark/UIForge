@@ -249,6 +249,8 @@ const heatPath = valAt('--heatmap')
 const segPath = valAt('--segments')
 const valueIdx = new Set(); for (const nm of ['--viewport', '--heatmap', '--segments']) { const i = argv.indexOf(nm); if (i >= 0) valueIdx.add(i + 1) }
 const [ref, out] = argv.filter((a, idx) => !a.startsWith('--') && !valueIdx.has(idx))
+// argv.length >= 2 isn't enough: `diff.mjs a.html --viewport 800x600` has 3 args but one target.
+if (!ref || !out) { console.error('\n  need two targets: <ref> <out>  (url │ file.html │ png)\n'); process.exit(2) }
 
 // optional segment.json → section bands (name + capture-space y/h) and the capture width.
 let sections = null, refW = null
@@ -264,11 +266,18 @@ if (segPath) {
 const chromium = await loadChromium()
 if (!chromium) { console.error('Playwright not found: npm i -D playwright && npx playwright install chromium'); process.exit(3) }
 const browser = await chromium.launch()
-const A = await renderTarget(browser, ref, { width: vw, height: vh })
-const B = await renderTarget(browser, out, { width: vw, height: vh })
-const page = await browser.newPage({ viewport: { width: vw, height: vh } })
-const res = await page.evaluate(`(${COMPARE.toString()})(${JSON.stringify(A.url)}, ${JSON.stringify(B.url)}, 8, 14, 60, ${!!heatPath}, ${JSON.stringify(sections)}, ${JSON.stringify(refW)})`)
-if (heatPath && res.heat) { const b64 = res.heat.split(',')[1]; (await import('node:fs')).writeFileSync(heatPath, Buffer.from(b64, 'base64')); delete res.heat }
+// everything below runs under finally — a throw here used to leave the chromium process running
+let A, B, res
+try {
+  A = await renderTarget(browser, ref, { width: vw, height: vh })
+  B = await renderTarget(browser, out, { width: vw, height: vh })
+  const page = await browser.newPage({ viewport: { width: vw, height: vh } })
+  res = await page.evaluate(`(${COMPARE.toString()})(${JSON.stringify(A.url)}, ${JSON.stringify(B.url)}, 8, 14, 60, ${!!heatPath}, ${JSON.stringify(sections)}, ${JSON.stringify(refW)})`)
+  if (heatPath && res.heat) { const b64 = res.heat.split(',')[1]; (await import('node:fs')).writeFileSync(heatPath, Buffer.from(b64, 'base64')); delete res.heat }
+} catch (e) {
+  await browser.close().catch(() => {})
+  console.error(`\n  diff failed: ${e && e.message ? e.message : e}\n`); process.exit(2)
+}
 await browser.close()
 if (res.error) { console.error(res.error); process.exit(2) }
 

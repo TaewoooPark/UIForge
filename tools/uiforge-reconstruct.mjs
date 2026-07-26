@@ -44,7 +44,10 @@ const mode = valAt('--mode') || 'flow'
 const outPath = valAt('--out') || 'index.html'
 const valueIdx = new Set(); for (const nm of ['--out', '--mode']) { const i = argv.indexOf(nm); if (i >= 0) valueIdx.add(i + 1) }
 const capPath = argv.find((a, idx) => !a.startsWith('--') && !valueIdx.has(idx))
-const cap = JSON.parse(readFileSync(capPath, 'utf8'))
+if (!capPath) { console.error('\n  no capture given — pass a capture.json\n'); process.exit(2) }
+let cap
+try { cap = JSON.parse(readFileSync(capPath, 'utf8')) }
+catch (e) { console.error(`\n  could not read ${capPath}: ${e.message}\n`); process.exit(2) }
 const nodes = cap.nodes || []
 const byId = new Map(nodes.map(n => [n.i, n]))
 const kids = new Map()

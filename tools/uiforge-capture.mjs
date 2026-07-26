@@ -763,6 +763,8 @@ if (isMain) {
   const outPath = valAt('--out') || 'capture.json'
   const valueIdx = new Set(); for (const nm of ['--out', '--viewport', '--profile', '--storage-state']) { const i = argv.indexOf(nm); if (i >= 0) valueIdx.add(i + 1) }
   const target = argv.find((a, idx) => !a.startsWith('--') && !valueIdx.has(idx))
+  if (!target) { console.error('\n  no target given — pass a url or a .html file\n'); process.exit(2) }
+  if (!Number.isFinite(vw) || !Number.isFinite(vh) || vw <= 0 || vh <= 0) { console.error('\n  --viewport must look like 1440x900\n'); process.exit(2) }
   const recordCanvas = argv.includes('--record-canvas')
   const sampleMotion = argv.includes('--sample-motion')
   const responsive = argv.includes('--responsive')

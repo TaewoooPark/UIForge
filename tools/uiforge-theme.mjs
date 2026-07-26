@@ -111,7 +111,10 @@ if (!argv.length || argv.includes('-h') || argv.includes('--help')) {
 const valAt = n => { const i = argv.indexOf(n); return i >= 0 && argv[i + 1] ? argv[i + 1] : null }
 const valueIdx = new Set(); for (const nm of ['--out-css', '--out-json']) { const i = argv.indexOf(nm); if (i >= 0) valueIdx.add(i + 1) }
 const capPath = argv.find((a, idx) => !a.startsWith('--') && !valueIdx.has(idx))
-const cap = JSON.parse(readFileSync(capPath, 'utf8'))
+if (!capPath) { console.error('\n  no capture given — pass a capture.json\n'); process.exit(2) }
+let cap
+try { cap = JSON.parse(readFileSync(capPath, 'utf8')) }
+catch (e) { console.error(`\n  could not read ${capPath}: ${e.message}\n`); process.exit(2) }
 const { css, json } = buildTheme(cap)
 
 if (argv.includes('--json')) { console.log(JSON.stringify(json, null, 2)); process.exit(0) }

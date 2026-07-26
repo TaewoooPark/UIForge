@@ -91,7 +91,8 @@ async function run() {
     const buildDir = path.join(tmp, `build-${slug}`)
     const exArgs = [path.join(HERE, 'uiforge-export.mjs'), capFile, '--out-dir', buildDir, '--prefix', `p${i}_`]
     if (withAssets) exArgs.push('--assets')
-    try { execFileSync('node', exArgs, { stdio: 'ignore', env: process.env }) } catch (e) { console.log('export failed'); continue }
+    // process.execPath, not 'node' — the child must be the same runtime as the parent
+    try { execFileSync(process.execPath, exArgs, { stdio: 'ignore', env: process.env }) } catch (e) { console.log('export failed'); continue }
     // fold the page's src into site/src/pages/<slug>/ (App.tsx → index.tsx; imports resolve locally)
     const pdst = path.join(outDir, 'src', 'pages', slug)
     if (existsSync(path.join(buildDir, 'src', 'components'))) copyDir(path.join(buildDir, 'src', 'components'), path.join(pdst, 'components'))

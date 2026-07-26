@@ -17,6 +17,24 @@ import fs from 'node:fs'
 import path from 'node:path'
 
 const args = process.argv.slice(2)
+if (args.includes('-h') || args.includes('--help')) {
+  console.log(`
+  uiforge-lint — make slop a build failure, not a suggestion.
+
+  node uiforge-lint.mjs [dir] [--json] [--strict] [--max-score N] [--quiet]
+
+    dir           project root to scan (default: cwd). Scans src/ app/ components/
+                  pages/ ui/ styles/ and index.html.
+    --json        machine-readable output
+    --strict      also fail on accumulated warnings (max-score=0), not just BLOCKERs
+    --max-score N fail if the weighted score exceeds N (overrides --strict)
+    --quiet       only print the verdict line
+
+  Default gate: any BLOCKER fails; warnings are reported + scored but advisory.
+  Exit code: 0 = pass, 1 = fail.  Grade it instead:  node uiforge-score.mjs [dir]
+`)
+  process.exit(0)
+}
 const flags = new Set(args.filter(a => a.startsWith('--')))
 const positional = args.filter(a => !a.startsWith('--'))
 const ROOT = path.resolve(positional[0] || '.')
@@ -167,7 +185,8 @@ if (noFiles) {
 if (!QUIET) {
   console.log(`\n  UIForge lint — ${path.relative(process.cwd(), ROOT) || '.'}  (${files.length} files)\n`)
   if (!results.length) console.log(`  ${G}✓ no slop tells found${X}`)
-  for (const r of results.sort((a, b) => (a.sev < b.sev ? -1 : 1))) {
+  const sevRank = r => (r.sev === 'BLOCKER' ? 0 : 1)   // BLOCKERs first; 0 keeps ties stable
+  for (const r of results.sort((a, b) => sevRank(a) - sevRank(b))) {
     const c = r.sev === 'BLOCKER' ? R : Y
     console.log(`  ${c}${r.sev === 'BLOCKER' ? '✗' : '⚠'} ${r.id}${X} ${DIM}×${r.count}${X}`)
     console.log(`    ${DIM}${r.why}${X}`)

@@ -107,7 +107,10 @@ if (isMain) {
   const max = +(valAt('--max') || 160)
   const valueIdx = new Set(); for (const nm of ['--dest', '--max']) { const i = argv.indexOf(nm); if (i >= 0) valueIdx.add(i + 1) }
   const capPath = argv.find((a, idx) => !a.startsWith('--') && !valueIdx.has(idx))
-  const cap = JSON.parse(readFileSync(capPath, 'utf8'))
+  if (!capPath) { console.error('\n  no capture given — pass a capture.json\n'); process.exit(2) }
+  let cap
+  try { cap = JSON.parse(readFileSync(capPath, 'utf8')) }
+  catch (e) { console.error(`\n  could not read ${capPath}: ${e.message}\n`); process.exit(2) }
   const found = collectAssetUrls(cap)
   const byKind = found.reduce((m, a) => (m[a.kind] = (m[a.kind] || 0) + 1, m), {})
   const { map, stats } = await downloadAssets(cap, dest, { max })

@@ -105,7 +105,8 @@ async function drawOverlay(target, viewport, order, outPath) {
   const chromium = await loadChromium()
   if (!chromium) { console.error('overlay needs Playwright'); return false }
   const path = await import('node:path')
-  const url = /^https?:|^file:/.test(target) ? target : 'file://' + path.resolve(target)
+  // pathToFileURL, not 'file://'+resolve — the naive form breaks on spaces and on Windows
+  const url = /^https?:|^file:/.test(target) ? target : pathToFileURL(path.resolve(target)).href
   const browser = await chromium.launch()
   try {
     const page = await browser.newPage({ viewport })
@@ -155,6 +156,7 @@ if (isMain) {
     const overlayPath = valAt('--overlay')
     const valueIdx = new Set(); for (const nm of ['--viewport', '--expect', '--overlay']) { const i = argv.indexOf(nm); if (i >= 0) valueIdx.add(i + 1) }
     const target = argv.find((a, idx) => !a.startsWith('--') && !valueIdx.has(idx))
+    if (!target) { console.error('\n  no target given — pass a url or a .html file\n'); process.exit(2) }
 
     const snap = await renderSnapshot(target, { width: vw, height: vh })
     const rep = attention({ viewport: { w: vw, h: vh }, nodes: snap.nodes, samples: snap.samples })

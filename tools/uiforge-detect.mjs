@@ -18,6 +18,8 @@ if (!argv.length || argv.includes('-h') || argv.includes('--help')) {
 }
 const jsonOut = argv.includes('--json')
 const input = argv.find(a => !a.startsWith('--'))
+// a flags-only invocation used to exit 0 in silence, reading as "nothing detected"
+if (!input) { console.error('\n  no input given — pass an archive dir or a .html file\n'); process.exit(2) }
 
 // ---- load the archived main HTML + the list of asset paths (URLs) ----
 export function loadArchive(input) {

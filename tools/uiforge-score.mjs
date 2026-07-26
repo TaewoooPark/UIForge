@@ -71,7 +71,8 @@ const col = grade === 'F' ? R : (grade.startsWith('A') ? G : Y)
 console.log(`\n  ${B}UIForge score:${X} ${col}${B}${grade}${X}  ${DIM}(${pct}/100 · ${blockers.length} blocker${blockers.length === 1 ? '' : 's'} · ${warnCount} warning tell${warnCount === 1 ? '' : 's'})${X}\n`)
 if (!violations.length) console.log(`  ${G}no slop tells — ships as hand-crafted.${X}\n`)
 else {
-  for (const v of violations.sort((a, b) => (a.sev < b.sev ? -1 : 1)).slice(0, 10)) {
+  const sevRank = v => (v.sev === 'BLOCKER' ? 0 : 1)   // BLOCKERs first; 0 keeps ties stable
+  for (const v of violations.sort((a, b) => sevRank(a) - sevRank(b)).slice(0, 10)) {
     const c = v.sev === 'BLOCKER' ? R : Y
     console.log(`  ${c}${v.sev === 'BLOCKER' ? '✗' : '⚠'}${X} ${v.id} ${DIM}×${v.count}${X}`)
   }

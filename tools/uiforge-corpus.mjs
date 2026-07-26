@@ -45,7 +45,9 @@ const corpus = JSON.parse(readFileSync(corpusPath, 'utf8'))
 
 const resolveRef = ref => /^https?:/.test(ref) ? ref : (path.isAbsolute(ref) ? ref : path.resolve(path.dirname(corpusPath), ref))
 const runJSON = (tool, ref) => {
-  const r = spawnSync('node', [path.join(HERE, tool), resolveRef(ref), '--viewport', viewport, '--json'],
+  // process.execPath, not 'node' — the child must be the same runtime as the parent, not
+  // whatever a version manager happens to have on PATH.
+  const r = spawnSync(process.execPath, [path.join(HERE, tool), resolveRef(ref), '--viewport', viewport, '--json'],
     { encoding: 'utf8', env: process.env, timeout: 45000 })
   try { return JSON.parse(r.stdout) } catch { return null }
 }

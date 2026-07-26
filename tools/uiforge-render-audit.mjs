@@ -365,8 +365,9 @@ async function renderSnapshot(target, viewport, opts = {}) {
   const harden = opts.harden !== false   // default ON: reduced-motion + dismiss overlays + settle
   const chromium = await loadChromium()
   if (!chromium) { console.error('\n  Playwright not found. Install the deep tier:\n    npm i -D playwright && npx playwright install chromium\n  (or set NODE_PATH to a global install)\n'); process.exit(3) }
+  // pathToFileURL, not 'file://'+resolve — the naive form breaks on spaces and on Windows
   const url = /^https?:|^file:/.test(target) ? target
-    : 'file://' + (await import('node:path')).resolve(target)
+    : pathToFileURL((await import('node:path')).resolve(target)).href
   const browser = await chromium.launch()
   try {
     const page = await browser.newPage({ viewport })
@@ -468,6 +469,7 @@ else if (!argv.length || argv.includes('-h') || argv.includes('--help')) {
   const valueIdx = new Set()
   for (const nm of ['--viewport', '--spec']) { const i = argv.indexOf(nm); if (i >= 0) valueIdx.add(i + 1) }
   const target = argv.find((a, idx) => !a.startsWith('--') && !valueIdx.has(idx))
+  if (!target) { console.error('\n  no target given — pass a url or a .html file\n'); process.exit(2) }
 
   const snap = await renderSnapshot(target, { width: vw, height: vh }, { harden: !argv.includes('--no-harden') })
   const full = { viewport: { w: vw, h: vh }, nodes: snap.nodes, samples: snap.samples, source: target }
